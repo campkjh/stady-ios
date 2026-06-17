@@ -3,6 +3,7 @@ import WebKit
 import KakaoSDKAuth
 import KakaoSDKUser
 import AuthenticationServices
+import StoreKit
 
 // MARK: - Config
 // Replace with your actual API base URL
@@ -30,6 +31,7 @@ struct WebView: UIViewRepresentable {
         config.userContentController.add(context.coordinator, name: "appleLogin")
         config.userContentController.add(context.coordinator, name: "googleLogin")
         config.userContentController.add(context.coordinator, name: "showNativeLogin")
+        config.userContentController.add(context.coordinator, name: "requestReview")
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
@@ -64,7 +66,20 @@ struct WebView: UIViewRepresentable {
             case "googleLogin":   handleGoogleLogin(body: message.body)
             case "showNativeLogin":
                 DispatchQueue.main.async { self.parent.showLoginSheet = true }
+            case "requestReview":
+                requestReview()
             default: break
+            }
+        }
+
+        // MARK: - App Store Review
+        // 웹(appReview.ts)에서 window.webkit.messageHandlers.requestReview 호출 시
+        // StoreKit 네이티브 별점 리뷰 프롬프트를 띄운다. (최초 가입자에 한해 웹에서 트리거)
+        func requestReview() {
+            DispatchQueue.main.async {
+                guard let scene = UIApplication.shared.connectedScenes
+                    .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene else { return }
+                SKStoreReviewController.requestReview(in: scene)
             }
         }
 
