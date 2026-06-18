@@ -6,10 +6,12 @@ import AuthenticationServices
 import StoreKit
 
 // MARK: - Config
-// Replace with your actual API base URL
-private let kAPIBase = "https://api.freetiful.com/api/v1"
-// Replace with your actual web app URL
-private let kWebAppURL = "https://freetiful.com"
+// NOTE: The native-login handlers below (kakaoLogin/appleLogin/...) that use these
+// constants are NOT used by the stady web — it only calls showNativeLogin (which opens
+// NativeLoginView) and requestReview. The real login flow lives in NativeLoginView.swift
+// and already targets stady.kr. These are kept pointed at stady.kr for consistency.
+private let kAPIBase = "https://stady.kr/api"
+private let kWebAppURL = "https://stady.kr"
 
 struct WebView: UIViewRepresentable {
     let url: URL
@@ -32,14 +34,27 @@ struct WebView: UIViewRepresentable {
         config.userContentController.add(context.coordinator, name: "googleLogin")
         config.userContentController.add(context.coordinator, name: "showNativeLogin")
         config.userContentController.add(context.coordinator, name: "requestReview")
+        config.userContentController.add(context.coordinator, name: "requestRating")
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
-        webView.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 FreetifulApp/1.0"
+        webView.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 StadyApp/1.0"
 
         context.coordinator.webView = webView
-        webView.load(URLRequest(url: url))
+
+        // Clear stale HTTP cache so the WebView always loads the latest deployed web
+        // build. WKWebView caches the HTML document (and JS chunks) to the app's data
+        // container, which survives even an Xcode reinstall — so after a Vercel deploy
+        // the app keeps showing the OLD bundle (old bookmark/review code). We clear ONLY
+        // the disk/memory cache here; cookies and localStorage (the login session) are
+        // left untouched. Loading with .reloadIgnoringLocalCacheData then forces a fresh
+        // HTML document (and thus the current JS chunk hashes) on every launch.
+        WKWebsiteDataStore.default().removeData(
+            ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache],
+            modifiedSince: Date(timeIntervalSince1970: 0)
+        ) {}
+        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60))
         return webView
     }
 
@@ -68,14 +83,30 @@ struct WebView: UIViewRepresentable {
                 DispatchQueue.main.async { self.parent.showLoginSheet = true }
             case "requestReview":
                 requestReview()
+            case "requestRating":
+                requestRating()
             default: break
             }
         }
 
         // MARK: - App Store Review
         // 웹(appReview.ts)에서 window.webkit.messageHandlers.requestReview 호출 시
-        // StoreKit 네이티브 별점 리뷰 프롬프트를 띄운다. (최초 가입자에 한해 웹에서 트리거)
+        // App Store의 "리뷰 작성" 페이지를 외부 App Store 앱으로 연다.
+        //
+        // 주의: SKStoreReviewController(별점 위젯)는 앱 안에서 별점만 받고 끝나며
+        // "리뷰 작성 화면"으로 넘어가지 않는다(애플 기본 동작). 사용자가 실제로
+        // 리뷰 글을 쓰게 하려면 ?action=write-review 딥링크를 직접 열어야 한다.
         func requestReview() {
+            guard let url = URL(string: "https://apps.apple.com/kr/app/id6761746105?action=write-review") else { return }
+            DispatchQueue.main.async {
+                UIApplication.shared.open(url)
+            }
+        }
+
+        // 웹에서 window.webkit.messageHandlers.requestRating 호출 시 StoreKit 별점
+        // 팝업(앱 안에서 별점만 받는 위젯)을 띄운다. 홈에서 앱 사용 3분 뒤 1회 노출용.
+        // (애플 정책상 표시는 시스템 재량이며 연 3회 등으로 제한됨.)
+        func requestRating() {
             DispatchQueue.main.async {
                 guard let scene = UIApplication.shared.connectedScenes
                     .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene else { return }
@@ -173,7 +204,9 @@ struct WebView: UIViewRepresentable {
         }
 
         // MARK: - API Helper
-        // Calls the Freetiful backend, receives JWT tokens, injects them into the WebView store.
+        // LEGACY / UNUSED for stady: this JWT-into-localStorage login flow came from a
+        // template. The stady web only calls showNativeLogin (-> NativeLoginView) and
+        // requestReview, so callNativeAPI / injectAuthToWeb are never invoked here.
         func callNativeAPI(endpoint: String, body: [String: Any]) {
             guard let url = URL(string: "\(kAPIBase)\(endpoint)") else { return }
             var request = URLRequest(url: url)
@@ -203,7 +236,7 @@ struct WebView: UIViewRepresentable {
             }.resume()
         }
 
-        // Injects JWT into Zustand's localStorage key "prettyful-auth" and navigates to /home.
+        // LEGACY / UNUSED for stady (kept from template; not called — see note above).
         func injectAuthToWeb(accessToken: String, refreshToken: String, userJSON: String) {
             let safeAccess  = accessToken.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
             let safeRefresh = refreshToken.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
@@ -219,7 +252,7 @@ struct WebView: UIViewRepresentable {
                 version: 0
               };
               localStorage.setItem('prettyful-auth', JSON.stringify(state));
-              window.location.href = '\(kWebAppURL)/home';
+              window.location.href = '\(kWebAppURL)/';
             })();
             """
 
