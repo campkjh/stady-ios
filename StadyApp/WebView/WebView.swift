@@ -35,6 +35,8 @@ struct WebView: UIViewRepresentable {
         config.userContentController.add(context.coordinator, name: "showNativeLogin")
         config.userContentController.add(context.coordinator, name: "requestReview")
         config.userContentController.add(context.coordinator, name: "requestRating")
+        config.userContentController.add(context.coordinator, name: "iapPurchase")
+        config.userContentController.add(context.coordinator, name: "iapRestore")
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
@@ -42,6 +44,12 @@ struct WebView: UIViewRepresentable {
         webView.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 StadyApp/1.0"
 
         context.coordinator.webView = webView
+
+        // 인앱결제 결과를 웹의 __STADY_IAP__.onResult 로 전달.
+        context.coordinator.storeKit.onResult = { [weak webView] json in
+            let js = "window.__STADY_IAP__ && window.__STADY_IAP__.onResult(\(json));"
+            DispatchQueue.main.async { webView?.evaluateJavaScript(js, completionHandler: nil) }
+        }
 
         // Clear stale HTTP cache so the WebView always loads the latest deployed web
         // build. WKWebView caches the HTML document (and JS chunks) to the app's data
@@ -66,6 +74,7 @@ struct WebView: UIViewRepresentable {
 
         var parent: WebView
         var webView: WKWebView?
+        let storeKit = StoreKitManager()
 
         init(_ parent: WebView) {
             self.parent = parent
@@ -85,6 +94,14 @@ struct WebView: UIViewRepresentable {
                 requestReview()
             case "requestRating":
                 requestRating()
+            case "iapPurchase":
+                if let dict = message.body as? [String: Any] {
+                    let planId = dict["planId"] as? String ?? ""
+                    let productId = dict["productId"] as? String ?? ""
+                    storeKit.purchase(planId: planId, productId: productId)
+                }
+            case "iapRestore":
+                storeKit.restore()
             default: break
             }
         }

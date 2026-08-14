@@ -1,0 +1,62 @@
+{
+  "identifier" : "A1B2C3D4-1111-2222-3333-444455556666",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : {
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21500001",
+      "localizations" : [],
+      "name" : "스타디 프리미엄",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "13900",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "21500011",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "스타디 프리미엄 월간 이용권 — 전 과목 무제한",
+              "displayName" : "월간 구독",
+              "locale" : "ko_KR"
+            }
+          ],
+          "productID" : "com.stady.app.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Stady Monthly",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "118800",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "21500012",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "수능 완주 학습자용 — 연간 구독",
+              "displayName" : "수능 구독",
+              "locale" : "ko_KR"
+            }
+          ],
+          "productID" : "com.stady.app.suneung.annual",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Stady Suneung Annual",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

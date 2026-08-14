@@ -6,11 +6,23 @@ struct ContentView: View {
     @State private var showLoginSheet = false  // ← 추가!
     @AppStorage("isLoggedIn") private var isLoggedIn = false
 
+    // 디버그 빌드는 로컬 개발서버를 로드해 아직 배포 전인 웹 변경(인앱결제 등)을
+    // 시뮬레이터에서 확인한다(시뮬레이터는 Mac localhost 로 바로 접근). 릴리즈는 stady.kr.
+    private var startURL: URL {
+        #if DEBUG
+        // 실기기 테스트: 폰이 같은 WiFi로 Mac 개발서버에 닿게 LAN IP 사용.
+        // (localhost 는 실기기에선 폰 자신을 가리켜 안 됨.) IP 는 DHCP 로 바뀔 수 있음.
+        return URL(string: "http://192.168.219.48:3200/mypage")!
+        #else
+        return URL(string: "https://stady.kr/")!
+        #endif
+    }
+
     var body: some View {
         ZStack {
             // 웹뷰
             WebView(
-                url: URL(string: "https://stady.kr/")!,
+                url: startURL,
                 isLoading: $isLoading,
                 showLoginSheet: $showLoginSheet,  // ← 추가!
                 onLoginSuccess: {
