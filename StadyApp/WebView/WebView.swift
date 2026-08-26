@@ -51,18 +51,16 @@ struct WebView: UIViewRepresentable {
             DispatchQueue.main.async { webView?.evaluateJavaScript(js, completionHandler: nil) }
         }
 
-        // Clear stale HTTP cache so the WebView always loads the latest deployed web
-        // build. WKWebView caches the HTML document (and JS chunks) to the app's data
-        // container, which survives even an Xcode reinstall — so after a Vercel deploy
-        // the app keeps showing the OLD bundle (old bookmark/review code). We clear ONLY
-        // the disk/memory cache here; cookies and localStorage (the login session) are
-        // left untouched. Loading with .reloadIgnoringLocalCacheData then forces a fresh
-        // HTML document (and thus the current JS chunk hashes) on every launch.
-        WKWebsiteDataStore.default().removeData(
-            ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache],
-            modifiedSince: Date(timeIntervalSince1970: 0)
-        ) {}
-        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60))
+        // 캐시는 지우지 않는다. 예전엔 "배포해도 옛 번들이 뜬다"며 매 실행마다 디스크
+        // 캐시를 통째로 비우고 .reloadIgnoringLocalCacheData 로 받았는데, 그 탓에 앱을
+        // 켤 때마다 JS/CSS 약 750KB(청크 13개)를 처음부터 다시 받아 첫 화면이 느렸다.
+        //
+        // 지금 서버 헤더를 보면 그럴 이유가 없다:
+        //   HTML 문서        cache-control: no-cache, no-store, must-revalidate → 늘 새로 받음
+        //   /_next/static/*  cache-control: max-age=31536000, immutable + 파일명에 내용 해시
+        // 즉 낡은 번들이 뜰 수 있는 쪽은 서버가 이미 막았고, 캐시해도 되는 쪽은 내용이
+        // 바뀌면 파일명이 바뀌어 낡을 수가 없다. 기본 캐시 정책이면 충분하다.
+        webView.load(URLRequest(url: url, timeoutInterval: 60))
         return webView
     }
 
